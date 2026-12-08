@@ -56,8 +56,11 @@ consume it, and `starter.py` wires everything together.
 ### 1. Clone the repository
 
 ```bash
-git clone <repository-url>
-cd reader-python
+git clone https://github.com/Edmartt/klaus-doc-eater.git
+```
+
+```
+cd klaus-doc-eater/
 ```
 
 ### 2. Create and activate a virtual environment
