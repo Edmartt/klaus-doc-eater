@@ -1,4 +1,4 @@
-# reader-python
+# Klaus Doc Eater
 
 An experimental project that aims to make a Large Language Model (LLM) read PDF
 files and extract information from them.
