@@ -15,12 +15,15 @@ The project currently provides the backend foundation:
 - FastAPI HTTP API.
 - Hexagonal architecture (ports and adapters).
 - Streaming text responses from a local Ollama model via `POST /api/v1/content`.
+- PDF uploads via `POST /api/v1/documents`, validated by extension, content type
+  and `%PDF-` signature.
+- Local document storage with UUID filenames and atomic writes.
 - Typed configuration loaded from environment variables.
 - Domain errors (`LLMUnavailableError`, `LLMUpstreamError`) translated to HTTP
   `503` / `502`.
 
-PDF ingestion, parsing and extraction are **not implemented yet**; they are the
-next milestones (see [Roadmap](#roadmap)).
+PDF upload and local storage are implemented; text parsing and extraction are
+**not implemented yet** and are the next milestones (see [Roadmap](#roadmap)).
 
 ## Architecture
 
@@ -34,12 +37,14 @@ The code follows a ports-and-adapters (hexagonal) layout:
     ├── __init__.py            # FastAPI app factory
     ├── starter.py             # Composition root (wiring)
     ├── core/
-    │   ├── application/       # Use cases (ChatService)
-    │   ├── ports/             # Interfaces owned by the core (LLMInterface)
+    │   ├── application/       # Use cases (ChatService, UploadDocument)
+    │   ├── domain/            # Document rules and validation
+    │   ├── ports/             # Interfaces owned by the core
     │   └── errors/            # Domain error hierarchy
     └── adapters/
-        ├── http/              # Driving adapter (FastAPI routes + handler)
-        └── llm/ollama/        # Driven adapter (Ollama streaming client)
+        ├── http/              # Driving adapter (FastAPI routes + handlers)
+        ├── llm/ollama/        # Driven adapter (Ollama streaming client)
+        └── storage/           # Driven adapter (local document storage)
 ```
 
 Dependencies point inward: `core` defines the port, the adapters implement or
@@ -119,6 +124,7 @@ copy .env.example .env
 | `LLM_ENDPOINT`  | Full Ollama generate endpoint (not the base URL) | `http://localhost:11434/api/generate` |
 | `LLM_MODEL`     | Model name as shown by `ollama list`             | `llama3.1`                            |
 | `SYSTEM_PROMPT` | System instruction prepended to every request    | `You are a helpful assistant.`        |
+| `ASSETS_PATH`   | Optional directory for uploaded documents        | `<project>/assets/documents`          |
 
 ### 6. Run the API
 
@@ -183,9 +189,38 @@ curl -i -X POST "http://127.0.0.1:8000/api/v1/content" \
   -d '{"content": "a"}'
 ```
 
+### `POST /api/v1/documents`
+
+Uploads a PDF document. The file is validated by extension, content type and
+`%PDF-` signature, stored under a UUID filename and written atomically.
+
+Multipart form field: `file`.
+
+```bash
+curl -X POST "http://127.0.0.1:8000/api/v1/documents" \
+  -F "file=@document.pdf;type=application/pdf"
+```
+
+Successful response (`201`):
+
+```json
+{ "response": { "file_id": "<uuid>.pdf" } }
+```
+
+Responses:
+
+| Status | Meaning                                                  |
+|--------|----------------------------------------------------------|
+| `201`  | Document stored                                          |
+| `400`  | Missing filename                                         |
+| `415`  | File is not a valid or allowed PDF                       |
+| `422`  | Multipart body without the `file` field                  |
+| `500`  | The document could not be read or persisted              |
+
 ## Roadmap
 
-- [ ] Upload and handle PDF files.
+- [x] Upload PDF files with validation and local storage.
+- [ ] Enforce a maximum upload size.
 - [ ] Extract text from PDFs.
 - [ ] Chunk long documents.
 - [ ] Answer questions grounded in document content.
