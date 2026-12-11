@@ -20,3 +20,4 @@ class LLMChatHandler:
             return JSONResponse(status_code=503, content={"error": "LLM service unavailable"})
         except LLMUpstreamError:
             return JSONResponse(status_code=502, content={"error": "LLM service returned an error"})
+
