@@ -1,18 +1,23 @@
 from fastapi import APIRouter
 
-from src.adapters.http.handlers import LLMChatHandler
+from src.adapters.http.handlers.chat_handler import LLMChatHandler
+from src.adapters.http.handlers.uploads_handler import DocumentUploadHandler
 
 
 class HTTPRoutes:
 
-    def __init__(self, handler: LLMChatHandler) -> None:
-        self.handler = handler
+    def __init__(self, chat_handler: LLMChatHandler, upload_handler: DocumentUploadHandler) -> None:
+        self.handler = chat_handler
+        self.upload_handler = upload_handler
 
 
     def build_router(self) -> APIRouter:
         api_router = APIRouter()
+
         api_router.add_api_route("/content", self.handler.post, methods=["POST"], responses={
         502: {"description": "LLM provider error"},
         503: {"description": "LLM not available"},
-    })
+        })
+
+        api_router.add_api_route("/documents", self.upload_handler.upload_document, methods=["POST"])
         return api_router
