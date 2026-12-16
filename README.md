@@ -17,13 +17,14 @@ The project currently provides the backend foundation:
 - Streaming text responses from a local Ollama model via `POST /api/v1/content`.
 - PDF uploads via `POST /api/v1/documents`, validated by extension, content type
   and `%PDF-` signature.
-- Local document storage with UUID filenames and atomic writes.
+- Azure Blob Storage document storage with UUID filenames.
 - Typed configuration loaded from environment variables.
 - Domain errors (`LLMUnavailableError`, `LLMUpstreamError`) translated to HTTP
   `503` / `502`.
 
-PDF upload and local storage are implemented; text parsing and extraction are
-**not implemented yet** and are the next milestones (see [Roadmap](#roadmap)).
+PDF upload and Azure Blob Storage are implemented; text parsing and extraction
+are **not implemented yet** and are the next milestones (see
+[Roadmap](#roadmap)).
 
 ## Architecture
 
@@ -44,7 +45,7 @@ The code follows a ports-and-adapters (hexagonal) layout:
     └── adapters/
         ├── http/              # Driving adapter (FastAPI routes + handlers)
         ├── llm/ollama/        # Driven adapter (Ollama streaming client)
-        └── storage/           # Driven adapter (local document storage)
+        └── storage/           # Driven adapters (Azure Blob Storage, local storage)
 ```
 
 Dependencies point inward: `core` defines the port, the adapters implement or
@@ -55,6 +56,7 @@ consume it, and `starter.py` wires everything together.
 - Python 3.11+
 - [Ollama](https://ollama.com/) running locally
 - A model available in Ollama (for example `llama3.1`)
+- An Azure Storage account and a Blob container for uploaded documents
 
 ## Local setup
 
@@ -119,12 +121,14 @@ Windows CMD:
 copy .env.example .env
 ```
 
-| Variable        | Description                                      | Example                               |
-|-----------------|--------------------------------------------------|---------------------------------------|
-| `LLM_ENDPOINT`  | Full Ollama generate endpoint (not the base URL) | `http://localhost:11434/api/generate` |
-| `LLM_MODEL`     | Model name as shown by `ollama list`             | `llama3.1`                            |
-| `SYSTEM_PROMPT` | System instruction prepended to every request    | `You are a helpful assistant.`        |
-| `ASSETS_PATH`   | Optional directory for uploaded documents        | `<project>/assets/documents`          |
+| Variable                   | Description                                               | Example                                                                                          |
+|----------------------------|-----------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| `LLM_ENDPOINT`             | Full Ollama generate endpoint (not the base URL)          | `http://localhost:11434/api/generate`                                                            |
+| `LLM_MODEL`                | Model name as shown by `ollama list`                      | `llama3.1`                                                                                       |
+| `SYSTEM_PROMPT`            | System instruction prepended to every request             | `You are a helpful assistant.`                                                                   |
+| `AZURE_STORAGE_CONNECTION` | Azure Storage connection string. Keep it secret           | `DefaultEndpointsProtocol=https;AccountName=<account>;AccountKey=<key>;EndpointSuffix=core.windows.net` |
+| `AZURE_CONTAINER_NAME`     | Blob container where uploaded PDFs are stored             | `documents`                                                                                      |
+| `ASSETS_PATH`              | Optional. Directory used by the LocalStorage adapter only | `<project>/assets/documents`                                                                     |
 
 ### 6. Run the API
 
@@ -192,7 +196,7 @@ curl -i -X POST "http://127.0.0.1:8000/api/v1/content" \
 ### `POST /api/v1/documents`
 
 Uploads a PDF document. The file is validated by extension, content type and
-`%PDF-` signature, stored under a UUID filename and written atomically.
+`%PDF-` signature, then stored in Azure Blob Storage under a UUID filename.
 
 Multipart form field: `file`.
 
@@ -219,7 +223,7 @@ Responses:
 
 ## Roadmap
 
-- [x] Upload PDF files with validation and local storage.
+- [x] Upload PDF files with validation and Azure Blob Storage.
 - [ ] Enforce a maximum upload size.
 - [ ] Extract text from PDFs.
 - [ ] Chunk long documents.
