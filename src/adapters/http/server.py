@@ -19,5 +19,5 @@ class HTTPRoutes:
         503: {"description": "LLM not available"},
         })
 
-        api_router.add_api_route("/documents", self.upload_handler.upload_document, methods=["POST"])
+        api_router.add_api_route("/documents", self.upload_handler.upload_document, methods=["POST"], responses={201:{"description": "Document uploaded successfully"}, 400:{"description": "filename is required"} ,415:{"description":"file type not allowed"}, 500:{"description": "error while reading file or saving file"}})
         return api_router
